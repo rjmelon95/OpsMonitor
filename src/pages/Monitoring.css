@@ -1,0 +1,231 @@
+
+/* =================================
+   OPSMONITOR - MONITORING
+================================= */
+
+.monitoring-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 25px;
+}
+
+.monitoring-metric-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px;
+  min-height: 130px;
+  transition: 0.2s;
+}
+
+.monitoring-metric-card:hover {
+  border-color: #454b57;
+  transform: translateY(-2px);
+}
+
+.monitoring-metric-card p {
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin: 13px 0 9px;
+}
+
+.monitoring-metric-card strong {
+  color: var(--text-main);
+  font-size: 27px;
+}
+
+.monitoring-metric-icon {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.monitoring-metric-icon.info {
+  background: var(--info);
+}
+
+.monitoring-metric-icon.success {
+  background: var(--success);
+}
+
+.monitoring-metric-icon.warning {
+  background: var(--warning);
+}
+
+.monitoring-metric-icon.danger {
+  background: var(--danger);
+}
+
+/* LISTA DE SISTEMAS */
+
+.monitoring-panel {
+  padding: 24px;
+}
+
+.monitoring-count {
+  color: var(--primary);
+  background: #292719;
+  border: 1px solid #494126;
+  padding: 7px 11px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.monitoring-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.monitoring-system {
+  background: #11151c;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.monitoring-system:hover {
+  border-color: #454b57;
+  background: #141922;
+}
+
+.monitoring-system-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.monitoring-system-info h3 {
+  color: var(--text-main);
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.monitoring-system-info > div > span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.monitoring-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.monitoring-status > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.monitoring-status.operacional {
+  color: var(--success);
+  background: #1c332a;
+}
+
+.monitoring-status.operacional > span {
+  background: var(--success);
+}
+
+.monitoring-status.atencao {
+  color: var(--warning);
+  background: #382b1e;
+}
+
+.monitoring-status.atencao > span {
+  background: var(--warning);
+}
+
+.monitoring-status.critico {
+  color: var(--danger);
+  background: #3a2024;
+}
+
+.monitoring-status.critico > span {
+  background: var(--danger);
+}
+
+/* INDICADORES DE CADA SISTEMA */
+
+.monitoring-system-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+
+.monitoring-system-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.monitoring-system-metrics span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.monitoring-system-metrics strong {
+  color: var(--text-main);
+  font-size: 17px;
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 1100px) {
+  .monitoring-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .monitoring-metrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .monitoring-metric-card {
+    padding: 16px;
+    min-height: 115px;
+  }
+
+  .monitoring-panel {
+    padding: 16px;
+  }
+
+  .monitoring-system {
+    padding: 16px;
+  }
+
+  .monitoring-system-info {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .monitoring-system-metrics strong {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 380px) {
+  .monitoring-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .monitoring-system-metrics {
+    grid-template-columns: 1fr;
+  }
+}
