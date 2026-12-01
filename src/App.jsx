@@ -2,11 +2,13 @@
 import { useEffect, useState } from "react";
 import Sidebar from "./components/Sidebar.jsx";
 import StatusUpdate from "./components/StatusUpdate.jsx";
+import Auth from "./pages/Auth.jsx";
 import IncidentForm from "./pages/IncidentForm.jsx";
 import IncidentList from "./pages/IncidentList.jsx";
 import DashboardOverview from "./pages/DashboardOverview.jsx";
 import Monitoring from "./pages/Monitoring.jsx";
 import Reports from "./pages/Reports.jsx";
+import { supabase } from "./lib/supabase.js";
 import "./App.css";
 
 import {
@@ -16,9 +18,79 @@ import {
 } from "./data/incidentStorage.js";
 
 function App() {
-  const [incidents, setIncidents] = useState(() => loadIncidents());
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  const [incidents, setIncidents] = useState([]);
+  const [incidentsLoadedFor, setIncidentsLoadedFor] = useState(null);
+
   const [activePage, setActivePage] = useState("dashboard");
   const [selectedIncident, setSelectedIncident] = useState(null);
+
+  const userId = session?.user?.id;
+  const userEmail = session?.user?.email;
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadSession() {
+      const { data, error } = await supabase.auth.getSession();
+
+      if (!mounted) return;
+
+      if (error) {
+        console.error("Erro ao recuperar sessão:", error);
+      }
+
+      setSession(data?.session || null);
+      setAuthLoading(false);
+    }
+
+    loadSession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession);
+      setAuthLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userId) {
+      setIncidentsLoadedFor(null);
+      setIncidents([]);
+      setSelectedIncident(null);
+      setActivePage("dashboard");
+      return;
+    }
+
+    setIncidentsLoadedFor(null);
+    setIncidents(loadIncidents(userId));
+    setIncidentsLoadedFor(userId);
+    setSelectedIncident(null);
+    setActivePage("dashboard");
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || incidentsLoadedFor !== userId) return;
+
+    saveIncidents(incidents, userId);
+  }, [incidents, userId, incidentsLoadedFor]);
+
+  async function handleSignOut() {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      console.error("Erro ao sair da conta:", error);
+      alert("Não foi possível sair da conta. Tente novamente.");
+    }
+  }
 
   function handleSaveIncident(formData) {
     const now = new Date().toISOString();
@@ -120,9 +192,27 @@ function App() {
     setSelectedIncident(updatedIncident);
   }
 
-  useEffect(() => {
-    saveIncidents(incidents);
-  }, [incidents]);
+  if (authLoading) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#0c0e12",
+          color: "#e9c94a",
+          fontFamily: "Arial, sans-serif",
+        }}
+      >
+        Carregando OpsMonitor...
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <Auth />;
+  }
 
   return (
     <div className="app-container">
@@ -132,6 +222,8 @@ function App() {
           setSelectedIncident(null);
           setActivePage(page);
         }}
+        userEmail={userEmail}
+        onSignOut={handleSignOut}
       />
 
       {activePage === "new-incident" ? (

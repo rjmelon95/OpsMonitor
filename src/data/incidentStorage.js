@@ -1,16 +1,38 @@
+
 import initialIncidents from "./initialIncidents.js";
 
 const STORAGE_KEY = "opsmonitor_incidents";
 
-export function loadIncidents() {
+function getUserStorageKey(userId) {
+  return `${STORAGE_KEY}_${userId}`;
+}
+
+export function loadIncidents(userId) {
+  if (!userId) return [];
+
   try {
-    const savedData = localStorage.getItem(STORAGE_KEY);
+    const userKey = getUserStorageKey(userId);
+    const savedData = localStorage.getItem(userKey);
 
     if (savedData) {
       const parsedData = JSON.parse(savedData);
 
       if (Array.isArray(parsedData)) {
         return parsedData;
+      }
+    }
+
+    // Migra os dados antigos para a primeira conta autenticada.
+    const legacyData = localStorage.getItem(STORAGE_KEY);
+
+    if (legacyData) {
+      const parsedLegacyData = JSON.parse(legacyData);
+
+      if (Array.isArray(parsedLegacyData)) {
+        localStorage.setItem(userKey, JSON.stringify(parsedLegacyData));
+        localStorage.removeItem(STORAGE_KEY);
+
+        return parsedLegacyData;
       }
     }
   } catch (error) {
@@ -20,10 +42,12 @@ export function loadIncidents() {
   return initialIncidents;
 }
 
-export function saveIncidents(incidents) {
+export function saveIncidents(incidents, userId) {
+  if (!userId) return false;
+
   try {
     localStorage.setItem(
-      STORAGE_KEY,
+      getUserStorageKey(userId),
       JSON.stringify(incidents)
     );
 
