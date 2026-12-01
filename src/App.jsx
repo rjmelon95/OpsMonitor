@@ -1,13 +1,17 @@
 
 import { useEffect, useState } from "react";
+
 import Sidebar from "./components/Sidebar.jsx";
 import StatusUpdate from "./components/StatusUpdate.jsx";
+import ExportLocalData from "./components/ExportLocalData.jsx";
+
 import Auth from "./pages/Auth.jsx";
 import IncidentForm from "./pages/IncidentForm.jsx";
 import IncidentList from "./pages/IncidentList.jsx";
 import DashboardOverview from "./pages/DashboardOverview.jsx";
 import Monitoring from "./pages/Monitoring.jsx";
 import Reports from "./pages/Reports.jsx";
+
 import { supabase } from "./lib/supabase.js";
 import "./App.css";
 
@@ -216,6 +220,8 @@ function App() {
 
   return (
     <div className="app-container">
+      <ExportLocalData userId={userId} />
+
       <Sidebar
         activePage={activePage}
         onNavigate={(page) => {
