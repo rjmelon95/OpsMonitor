@@ -1,5 +1,8 @@
 
-function Reports({ incidents = [] }) {
+function Reports({ incidents = [], userRole }) {
+  const profileName =
+    userRole === "admin" ? "Administrador" : "Analista";
+
   const total = incidents.length;
 
   const resolved = incidents.filter(
@@ -133,7 +136,7 @@ function Reports({ incidents = [] }) {
         <div className="user-profile">
           <div className="user-avatar">A</div>
           <div>
-            <strong>Analista</strong>
+            <strong>{profileName}</strong>
             <span>Operações de TI</span>
           </div>
         </div>

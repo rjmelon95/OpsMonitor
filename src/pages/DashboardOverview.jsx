@@ -1,6 +1,9 @@
 
-function DashboardOverview({ incidents }) {
+function DashboardOverview({ incidents, userRole }) {
   const total = incidents.length;
+
+  const profileName =
+    userRole === "admin" ? "Administrador" : "Analista";
 
   const open = incidents.filter(
     (item) => item.status !== "Resolvido"
@@ -71,7 +74,7 @@ function DashboardOverview({ incidents }) {
         <div className="user-profile">
           <div className="user-avatar">A</div>
           <div>
-            <strong>Analista</strong>
+            <strong>{profileName}</strong>
             <span>Operações de TI</span>
           </div>
         </div>

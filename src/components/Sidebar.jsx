@@ -1,5 +1,15 @@
 
-function Sidebar({ activePage, onNavigate, userEmail, onSignOut }) {
+function Sidebar({
+  activePage,
+  onNavigate,
+  userEmail,
+  userRole,
+  onSignOut,
+}) {
+  const isAdmin = userRole === "admin";
+
+  const profileName = isAdmin ? "Administrador" : "Analista";
+
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -14,6 +24,7 @@ function Sidebar({ activePage, onNavigate, userEmail, onSignOut }) {
         <p className="nav-label">MENU PRINCIPAL</p>
 
         <button
+          type="button"
           className={`nav-item ${activePage === "dashboard" ? "active" : ""}`}
           onClick={() => onNavigate("dashboard")}
         >
@@ -21,6 +32,7 @@ function Sidebar({ activePage, onNavigate, userEmail, onSignOut }) {
         </button>
 
         <button
+          type="button"
           className={`nav-item ${activePage === "incidents" ? "active" : ""}`}
           onClick={() => onNavigate("incidents")}
         >
@@ -28,6 +40,7 @@ function Sidebar({ activePage, onNavigate, userEmail, onSignOut }) {
         </button>
 
         <button
+          type="button"
           className={`nav-item ${activePage === "monitoring" ? "active" : ""}`}
           onClick={() => onNavigate("monitoring")}
         >
@@ -35,11 +48,32 @@ function Sidebar({ activePage, onNavigate, userEmail, onSignOut }) {
         </button>
 
         <button
+          type="button"
           className={`nav-item ${activePage === "reports" ? "active" : ""}`}
           onClick={() => onNavigate("reports")}
         >
           <span>▤</span> Relatórios
         </button>
+
+        {isAdmin && (
+          <>
+            <button
+              type="button"
+              className={`nav-item ${activePage === "audit" ? "active" : ""}`}
+              onClick={() => onNavigate("audit")}
+            >
+              <span>◷</span> Auditoria
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activePage === "users" ? "active" : ""}`}
+              onClick={() => onNavigate("users")}
+            >
+              <span>♙</span> Usuários
+            </button>
+          </>
+        )}
       </nav>
 
       <div className="sidebar-footer">
@@ -68,11 +102,32 @@ function Sidebar({ activePage, onNavigate, userEmail, onSignOut }) {
             style={{
               fontSize: "12px",
               color: "#f1f2f4",
-              marginBottom: "12px",
+              marginBottom: "8px",
               overflowWrap: "anywhere",
             }}
           >
             {userEmail}
+          </p>
+
+          <p
+            style={{
+              fontSize: "11px",
+              color: isAdmin ? "#e9c94a" : "#9297a3",
+              marginBottom: "5px",
+              fontWeight: "600",
+            }}
+          >
+            {profileName}
+          </p>
+
+          <p
+            style={{
+              fontSize: "10px",
+              color: "#9297a3",
+              marginBottom: "12px",
+            }}
+          >
+            Operações de TI
           </p>
 
           <button

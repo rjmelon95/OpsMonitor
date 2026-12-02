@@ -44,7 +44,10 @@ const monitoredSystems = [
   },
 ];
 
-function Monitoring() {
+function Monitoring({ userRole }) {
+  const profileName =
+    userRole === "admin" ? "Administrador" : "Analista";
+
   const totalSystems = monitoredSystems.length;
 
   const operational = monitoredSystems.filter(
@@ -72,7 +75,7 @@ function Monitoring() {
         <div className="user-profile">
           <div className="user-avatar">A</div>
           <div>
-            <strong>Analista</strong>
+            <strong>{profileName}</strong>
             <span>Operações de TI</span>
           </div>
         </div>

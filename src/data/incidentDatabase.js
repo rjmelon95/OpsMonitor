@@ -52,11 +52,83 @@ export async function saveIncidentsToDatabase(incidents, userId) {
     });
 
   if (error) {
-    console.error("Erro ao salvar incidentes no Supabase:", error);
+    console.error("Erro ao salvar incidentes:", error);
     throw error;
   }
 
   return true;
+}
+
+export async function deleteIncidentFromDatabase(incidentCode, userId) {
+  if (!userId) {
+    throw new Error("Usuário não identificado.");
+  }
+
+  if (!incidentCode) {
+    throw new Error("Código do incidente não informado.");
+  }
+
+  const { error } = await supabase.rpc("delete_incident_with_audit", {
+    p_incident_code: incidentCode,
+  });
+
+  if (error) {
+    console.error("Erro ao excluir e auditar incidente:", error);
+    throw error;
+  }
+
+  return true;
+}
+
+export async function registerIncidentAudit({
+  incidentCode,
+  incidentTitle,
+  action,
+  details,
+}) {
+  if (!incidentCode) {
+    throw new Error("Código do incidente não informado.");
+  }
+
+  const { error } = await supabase.rpc("register_incident_audit", {
+    p_incident_code: incidentCode,
+    p_incident_title: incidentTitle || "Não informado",
+    p_action: action,
+    p_details: details || {},
+  });
+
+  if (error) {
+    console.error("Erro ao registrar auditoria:", error);
+    throw error;
+  }
+
+  return true;
+}
+
+export async function loadAuditLogsFromDatabase(userId, userRole) {
+  if (!userId) {
+    throw new Error("Usuário não identificado.");
+  }
+
+  let query = supabase
+    .from("incident_audit_logs")
+    .select(
+      "id, user_id, incident_code, incident_title, actor_email, action, details, deleted_at"
+    )
+    .order("deleted_at", { ascending: false });
+
+  if (userRole !== "admin") {
+    query = query.eq("user_id", userId);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    console.error("Erro ao carregar registros de auditoria:", error);
+    throw error;
+  }
+
+  return data || [];
 }
 
 export function generateIncidentId(incidents) {
@@ -64,7 +136,7 @@ export function generateIncidentId(incidents) {
     const number = Number(incident.id.replace("INC-", ""));
 
     return Number.isFinite(number)
-      ? Math.max(highest, number)
+      ? Math.max(number, highest)
       : highest;
   }, 0);
 

@@ -8,10 +8,15 @@ import IncidentList from "./pages/IncidentList.jsx";
 import DashboardOverview from "./pages/DashboardOverview.jsx";
 import Monitoring from "./pages/Monitoring.jsx";
 import Reports from "./pages/Reports.jsx";
+import Audit from "./pages/Audit.jsx";
+import UserManagement from "./pages/UserManagement.jsx";
 import { supabase } from "./lib/supabase.js";
 import {
   loadIncidentsFromDatabase,
   saveIncidentsToDatabase,
+  deleteIncidentFromDatabase,
+  loadAuditLogsFromDatabase,
+  registerIncidentAudit,
   generateIncidentId,
 } from "./data/incidentDatabase.js";
 import "./App.css";
@@ -20,11 +25,19 @@ function App() {
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
+  const [userRole, setUserRole] = useState(null);
+  const [roleLoading, setRoleLoading] = useState(true);
+  const [roleError, setRoleError] = useState(null);
+
   const [incidents, setIncidents] = useState([]);
   const [incidentsLoadedFor, setIncidentsLoadedFor] = useState(null);
   const [incidentsLoading, setIncidentsLoading] = useState(true);
   const [incidentsError, setIncidentsError] = useState(null);
   const [saveError, setSaveError] = useState(null);
+
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState(null);
 
   const [activePage, setActivePage] = useState("dashboard");
   const [selectedIncident, setSelectedIncident] = useState(null);
@@ -32,6 +45,7 @@ function App() {
   const userId = session?.user?.id;
   const userEmail = session?.user?.email;
 
+  // Recupera a sessão do Supabase.
   useEffect(() => {
     let mounted = true;
 
@@ -62,6 +76,58 @@ function App() {
       subscription.unsubscribe();
     };
   }, []);
+
+  // Consulta o perfil de acesso do usuário autenticado.
+  useEffect(() => {
+    if (!userId) {
+      setUserRole(null);
+      setRoleError(null);
+      setRoleLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadUserRole() {
+      setRoleLoading(true);
+      setRoleError(null);
+      setUserRole(null);
+
+      try {
+        const { data, error } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", userId)
+          .single();
+
+        if (error) {
+          throw error;
+        }
+
+        if (!cancelled) {
+          setUserRole(data.role);
+        }
+      } catch (error) {
+        console.error("Erro ao carregar perfil do usuário:", error);
+
+        if (!cancelled) {
+          setRoleError(
+            "Não foi possível identificar seu perfil de acesso. Entre em contato com o administrador."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setRoleLoading(false);
+        }
+      }
+    }
+
+    loadUserRole();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   // Carrega os incidentes do usuário diretamente do Supabase.
   useEffect(() => {
@@ -133,6 +199,46 @@ function App() {
     saveData();
   }, [incidents, userId, incidentsLoadedFor]);
 
+  // Carrega a auditoria somente para administradores.
+  useEffect(() => {
+    if (!userId || userRole !== "admin" || activePage !== "audit") {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadAuditData() {
+      setAuditLoading(true);
+      setAuditError(null);
+
+      try {
+        const logs = await loadAuditLogsFromDatabase(userId, userRole);
+
+        if (!cancelled) {
+          setAuditLogs(logs);
+        }
+      } catch (error) {
+        console.error("Erro ao carregar auditoria:", error);
+
+        if (!cancelled) {
+          setAuditError(
+            "Não foi possível carregar os registros de auditoria. Verifique sua conexão e tente novamente."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setAuditLoading(false);
+        }
+      }
+    }
+
+    loadAuditData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activePage, userId, userRole]);
+
   async function handleSignOut() {
     const { error } = await supabase.auth.signOut();
 
@@ -140,6 +246,20 @@ function App() {
       console.error("Erro ao sair da conta:", error);
       alert("Não foi possível sair da conta. Tente novamente.");
     }
+  }
+
+  function handleNavigate(page) {
+    if (
+      (page === "audit" || page === "users") &&
+      userRole !== "admin"
+    ) {
+      setActivePage("dashboard");
+      setSelectedIncident(null);
+      return;
+    }
+
+    setSelectedIncident(null);
+    setActivePage(page);
   }
 
   function handleSaveIncident(formData) {
@@ -165,10 +285,73 @@ function App() {
     setActivePage("incidents");
   }
 
-  function handleUpdateIncident(formData) {
-    if (!selectedIncident) return;
+  async function handleDeleteIncident(incident) {
+    if (!userId || !incident?.id) {
+      alert("Não foi possível identificar o incidente ou usuário.");
+      return;
+    }
+
+    try {
+      await deleteIncidentFromDatabase(incident.id, userId);
+
+      setIncidents((previous) =>
+        previous.filter((item) => item.id !== incident.id)
+      );
+
+      if (selectedIncident?.id === incident.id) {
+        setSelectedIncident(null);
+      }
+
+      setActivePage("incidents");
+      alert(`Incidente ${incident.id} excluído com sucesso.`);
+    } catch (error) {
+      console.error("Erro ao excluir incidente:", error);
+      alert(
+        "Não foi possível excluir o incidente. Verifique sua conexão e tente novamente."
+      );
+    }
+  }
+
+  async function handleUpdateIncident(formData) {
+    if (!selectedIncident || !userId) return;
 
     const now = new Date().toISOString();
+
+    const fieldsToAudit = [
+      "title",
+      "description",
+      "system",
+      "systemType",
+      "environment",
+      "category",
+      "priority",
+      "responsible",
+    ];
+
+    const fieldLabels = {
+      title: "Título",
+      description: "Descrição",
+      system: "Sistema",
+      systemType: "Tipo de sistema",
+      environment: "Ambiente",
+      category: "Categoria",
+      priority: "Prioridade",
+      responsible: "Responsável",
+    };
+
+    const changes = fieldsToAudit
+      .filter((field) => {
+        const oldValue = selectedIncident[field] ?? "";
+        const newValue = formData[field] ?? "";
+
+        return oldValue !== newValue;
+      })
+      .map((field) => ({
+        field,
+        label: fieldLabels[field],
+        previousValue: selectedIncident[field] ?? "",
+        newValue: formData[field] ?? "",
+      }));
 
     const updatedIncident = {
       ...selectedIncident,
@@ -185,26 +368,46 @@ function App() {
       ],
     };
 
-    setIncidents((previous) =>
-      previous.map((incident) =>
-        incident.id === selectedIncident.id
-          ? updatedIncident
-          : incident
-      )
-    );
+    try {
+      if (changes.length > 0) {
+        await registerIncidentAudit({
+          incidentCode: selectedIncident.id,
+          incidentTitle: updatedIncident.title,
+          action: "UPDATE",
+          details: {
+            changes,
+          },
+        });
+      }
 
-    setSelectedIncident(updatedIncident);
-    setActivePage("incident-details");
+      setIncidents((previous) =>
+        previous.map((incident) =>
+          incident.id === selectedIncident.id
+            ? updatedIncident
+            : incident
+        )
+      );
+
+      setSelectedIncident(updatedIncident);
+      setActivePage("incident-details");
+    } catch (error) {
+      console.error("Erro ao registrar alteração na auditoria:", error);
+      alert(
+        "Não foi possível registrar a alteração na auditoria. Nenhuma atualização foi aplicada. Tente novamente."
+      );
+    }
   }
 
-  function handleUpdateStatus(nextStatus, observation) {
-    if (!selectedIncident) return;
+  async function handleUpdateStatus(nextStatus, observation) {
+    if (!selectedIncident || !userId) return;
 
     const currentIncident = incidents.find(
       (incident) => incident.id === selectedIncident.id
     );
 
     if (!currentIncident) return;
+
+    if (currentIncident.status === nextStatus) return;
 
     const now = new Date().toISOString();
 
@@ -231,15 +434,35 @@ function App() {
       ],
     };
 
-    setIncidents((previous) =>
-      previous.map((incident) =>
-        incident.id === currentIncident.id
-          ? updatedIncident
-          : incident
-      )
-    );
+    try {
+      await registerIncidentAudit({
+        incidentCode: currentIncident.id,
+        incidentTitle: currentIncident.title,
+        action: "STATUS_CHANGE",
+        details: {
+          previousStatus: currentIncident.status,
+          newStatus: nextStatus,
+          observation:
+            observation ||
+            "Status atualizado no ambiente demonstrativo.",
+        },
+      });
 
-    setSelectedIncident(updatedIncident);
+      setIncidents((previous) =>
+        previous.map((incident) =>
+          incident.id === currentIncident.id
+            ? updatedIncident
+            : incident
+        )
+      );
+
+      setSelectedIncident(updatedIncident);
+    } catch (error) {
+      console.error("Erro ao registrar mudança de status na auditoria:", error);
+      alert(
+        "Não foi possível registrar a mudança de status na auditoria. O status não foi alterado. Tente novamente."
+      );
+    }
   }
 
   if (authLoading) {
@@ -264,15 +487,61 @@ function App() {
     return <Auth />;
   }
 
+  if (roleLoading) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#0c0e12",
+          color: "#e9c94a",
+          fontFamily: "Arial, sans-serif",
+        }}
+      >
+        Identificando perfil de acesso...
+      </div>
+    );
+  }
+
+  if (roleError || !userRole) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "16px",
+          padding: "24px",
+          background: "#0c0e12",
+          color: "#f1f2f4",
+          fontFamily: "Arial, sans-serif",
+          textAlign: "center",
+        }}
+      >
+        <h2>Não foi possível validar seu acesso</h2>
+        <p>{roleError || "Perfil de usuário não encontrado."}</p>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="primary-button"
+        >
+          Sair da conta
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="app-container">
       <Sidebar
         activePage={activePage}
-        onNavigate={(page) => {
-          setSelectedIncident(null);
-          setActivePage(page);
-        }}
+        onNavigate={handleNavigate}
         userEmail={userEmail}
+        userRole={userRole}
         onSignOut={handleSignOut}
       />
 
@@ -345,6 +614,7 @@ function App() {
                   setSelectedIncident(incident);
                   setActivePage("incident-details");
                 }}
+                onDeleteIncident={handleDeleteIncident}
               />
             </main>
           ) : activePage === "incident-details" ? (
@@ -435,15 +705,37 @@ function App() {
             </main>
           ) : activePage === "monitoring" ? (
             <main className="main-content">
-              <Monitoring />
+              <Monitoring userRole={userRole} />
             </main>
           ) : activePage === "reports" ? (
             <main className="main-content">
-              <Reports incidents={incidents} />
+              <Reports
+                incidents={incidents}
+                userRole={userRole}
+              />
+            </main>
+          ) : activePage === "audit" && userRole === "admin" ? (
+            <main className="main-content">
+              <Audit
+                auditLogs={auditLogs}
+                loading={auditLoading}
+                error={auditError}
+                userRole={userRole}
+              />
+            </main>
+          ) : activePage === "users" && userRole === "admin" ? (
+            <main className="main-content">
+              <UserManagement
+                userRole={userRole}
+                userId={userId}
+              />
             </main>
           ) : (
             <main className="main-content">
-              <DashboardOverview incidents={incidents} />
+              <DashboardOverview
+                incidents={incidents}
+                userRole={userRole}
+              />
             </main>
           )}
         </>
